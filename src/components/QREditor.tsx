@@ -352,7 +352,7 @@ export const QREditor: React.FC<QREditorProps> = ({
                         <CheckSquare className="w-3.5 h-3.5 text-gold-metallic" />
                         <span>Static Direct</span>
                       </div>
-                      <p className="text-[10px] text-zinc-400 mt-1 leading-tight">
+                      <p className="text-[10px] text-zinc-400 mt-1 leading-tight font-accent">
                         Encodes URL directly into QR matrix
                       </p>
                     </button>
@@ -378,7 +378,7 @@ export const QREditor: React.FC<QREditorProps> = ({
                         </span>
                         {!isAdmin && <Lock className="w-3 h-3 text-gold-metallic/80" />}
                       </div>
-                      <p className="text-[10px] text-zinc-400 mt-1 leading-tight">
+                      <p className="text-[10px] text-zinc-400 mt-1 leading-tight font-accent">
                         {isAdmin ? 'Short URL & Real-time Scan Tracking' : 'Admin Only (Login to unlock)'}
                       </p>
                     </button>
@@ -463,7 +463,7 @@ export const QREditor: React.FC<QREditorProps> = ({
                         <p className="text-xs font-semibold text-white">
                           Drag and drop photo here, or <span className="text-gold-300 underline">browse</span>
                         </p>
-                        <p className="text-[11px] text-zinc-400 mt-0.5">JPG, PNG, WebP</p>
+                        <p className="text-[11px] text-zinc-400 mt-0.5 font-accent">JPG, PNG, WebP</p>
                       </div>
                     </div>
                   )}
@@ -620,7 +620,7 @@ export const QREditor: React.FC<QREditorProps> = ({
 
             {!collapsed.subject && (
               <div className="p-5 space-y-5">
-                <p className="text-xs text-zinc-400 leading-relaxed">
+                <p className="text-xs text-zinc-400 leading-relaxed font-accent">
                   Mark the part of your image that matters most. The dots get lighter there, so it stays visible.
                 </p>
 
@@ -871,7 +871,7 @@ export const QREditor: React.FC<QREditorProps> = ({
             {/* Live Camera Scannability Indicator */}
             <div className="w-full flex items-center justify-between mb-4 relative z-10">
               <div className="flex items-center gap-2">
-                <span className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold font-mono bg-gold-500/15 border border-gold-metallic/40 text-gold-300 shadow-[0_0_12px_rgba(229,184,88,0.25)]">
+                <span className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold font-accent bg-gold-500/15 border border-gold-metallic/40 text-gold-300 shadow-[0_0_12px_rgba(229,184,88,0.25)]">
                   <Check className="w-4 h-4 text-gold-metallic" />
                   {scanStatus.score}% {scanStatus.message}
                 </span>

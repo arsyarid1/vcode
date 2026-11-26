@@ -158,12 +158,12 @@ export const App: React.FC = () => {
               vcode
             </span>
             <span className="text-zinc-600">•</span>
-            <span className="text-zinc-400 font-mono text-xs">
+            <span className="text-zinc-400 font-accent text-xs">
               by arsya ridwan
             </span>
           </div>
 
-          <div className="flex items-center gap-4 text-xs font-mono">
+          <div className="flex items-center gap-4 text-xs font-accent">
             <button 
               onClick={() => setIsApiModalOpen(true)}
               className="text-zinc-400 hover:text-gold-300 transition-colors cursor-pointer"

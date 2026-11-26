@@ -46,7 +46,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
                 Admin Studio Access
                 <Sparkles className="w-4 h-4 text-gold-metallic" />
               </h3>
-              <p className="text-xs text-zinc-400">Unlock Dynamic URL & Tracking Generator</p>
+              <p className="text-xs text-zinc-400 font-accent">Unlock Dynamic URL & Tracking Generator</p>
             </div>
           </div>
           <button

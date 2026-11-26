@@ -6,6 +6,16 @@
   color-scheme: dark;
 }
 
+@layer base {
+  html, body {
+    font-family: 'Tektur', sans-serif;
+  }
+}
+
+.font-accent {
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
 /* Custom frosted scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

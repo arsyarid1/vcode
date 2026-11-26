@@ -1,0 +1,199 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+/* Custom frosted scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(8, 8, 10, 0.8);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(229, 184, 88, 0.2);
+  border-radius: 9999px;
+  backdrop-filter: blur(8px);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(229, 184, 88, 0.6);
+}
+
+/* Dark Gold Glassmorphism System */
+@layer utilities {
+  .glass-panel {
+    background: rgba(14, 15, 21, 0.75);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid rgba(229, 184, 88, 0.16);
+    box-shadow: 0 16px 45px 0 rgba(0, 0, 0, 0.6), inset 0 1px 1px 0 rgba(255, 235, 175, 0.1);
+  }
+
+  .glass-panel-subtle {
+    background: rgba(255, 255, 255, 0.02);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(229, 184, 88, 0.1);
+    box-shadow: 0 8px 24px 0 rgba(0, 0, 0, 0.3), inset 0 1px 0 0 rgba(255, 235, 175, 0.06);
+  }
+
+  .glass-panel-interactive {
+    background: rgba(14, 15, 21, 0.75);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid rgba(229, 184, 88, 0.14);
+    box-shadow: 0 16px 45px 0 rgba(0, 0, 0, 0.5), inset 0 1px 1px 0 rgba(255, 235, 175, 0.08);
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .glass-panel-interactive:hover {
+    background: rgba(18, 19, 28, 0.85);
+    border-color: rgba(229, 184, 88, 0.45);
+    box-shadow: 0 20px 50px 0 rgba(0, 0, 0, 0.65), 0 0 25px rgba(229, 184, 88, 0.2), inset 0 1px 1px 0 rgba(255, 235, 175, 0.2);
+    transform: translateY(-2px);
+  }
+
+  .glass-input {
+    background: rgba(9, 10, 14, 0.7);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(229, 184, 88, 0.16);
+    box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.4), inset 0 1px 1px 0 rgba(255, 235, 175, 0.05);
+    color: #fef3c7;
+    transition: all 0.2s ease;
+  }
+  .glass-input:focus {
+    border-color: rgba(229, 184, 88, 0.75);
+    background: rgba(12, 13, 19, 0.85);
+    box-shadow: 0 0 18px rgba(229, 184, 88, 0.3), inset 0 1px 1px 0 rgba(255, 235, 175, 0.15);
+  }
+
+  /* User requested: Dark interior with glowing gold outline */
+  .dark-gold-glow-button {
+    background: rgba(11, 11, 15, 0.95);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1.5px solid #e5b858;
+    box-shadow: 0 0 18px rgba(229, 184, 88, 0.45), inset 0 0 10px rgba(229, 184, 88, 0.15);
+    color: #fef3c7;
+    text-shadow: 0 0 8px rgba(229, 184, 88, 0.5);
+    transition: all 0.2s ease;
+  }
+  .dark-gold-glow-button:hover {
+    background: rgba(16, 16, 22, 1);
+    border-color: #fbbf24;
+    box-shadow: 0 0 25px rgba(229, 184, 88, 0.65), inset 0 0 14px rgba(229, 184, 88, 0.25);
+    transform: translateY(-1px);
+  }
+
+  .dark-gold-inactive-button {
+    background: rgba(18, 19, 25, 0.5);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #a1a1aa;
+    transition: all 0.2s ease;
+  }
+  .dark-gold-inactive-button:hover {
+    background: rgba(25, 26, 35, 0.8);
+    border-color: rgba(229, 184, 88, 0.3);
+    color: #fef3c7;
+  }
+
+  .glass-button-primary {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 50%, #b45309 100%);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 235, 175, 0.45);
+    box-shadow: 0 8px 24px -4px rgba(217, 119, 6, 0.5), inset 0 1px 1px 0 rgba(255, 255, 255, 0.5);
+    color: #050508;
+    font-weight: 700;
+    transition: all 0.2s ease;
+  }
+  .glass-button-primary:hover {
+    background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 50%, #d97706 100%);
+    box-shadow: 0 12px 30px -4px rgba(217, 119, 6, 0.7), inset 0 1px 2px 0 rgba(255, 255, 255, 0.7);
+    transform: translateY(-1px);
+  }
+
+  .glass-button-secondary {
+    background: rgba(255, 255, 255, 0.04);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(229, 184, 88, 0.18);
+    box-shadow: 0 4px 16px 0 rgba(0, 0, 0, 0.3), inset 0 1px 0 0 rgba(255, 235, 175, 0.08);
+    color: #f4f4f5;
+    transition: all 0.2s ease;
+  }
+  .glass-button-secondary:hover {
+    background: rgba(229, 184, 88, 0.1);
+    border-color: rgba(229, 184, 88, 0.4);
+    color: #fef3c7;
+    box-shadow: 0 6px 20px 0 rgba(0, 0, 0, 0.4), 0 0 12px rgba(229, 184, 88, 0.2);
+    transform: translateY(-1px);
+  }
+
+  .glass-card {
+    background: rgba(14, 15, 21, 0.75);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid rgba(229, 184, 88, 0.15);
+    box-shadow: 0 16px 45px 0 rgba(0, 0, 0, 0.5), inset 0 1px 1px 0 rgba(255, 235, 175, 0.08);
+  }
+}
+
+/* Ambient glow animations */
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(25px, -18px) scale(1.06);
+  }
+}
+
+@keyframes floatReverse {
+  0%, 100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(-20px, 20px) scale(0.96);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 20s ease-in-out infinite;
+}
+
+.animate-float-reverse {
+  animation: floatReverse 24s ease-in-out infinite;
+}
+
+/* Golden luxury styled range slider */
+input[type=range] {
+  -webkit-appearance: none;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 9999px;
+  height: 6px;
+  outline: none;
+  border: 1px solid rgba(229, 184, 88, 0.15);
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #e5b858;
+  cursor: pointer;
+  border: 2px solid #fffbeb;
+  box-shadow: 0 0 14px rgba(229, 184, 88, 0.9), 0 2px 6px rgba(0, 0, 0, 0.6);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+input[type=range]::-webkit-slider-thumb:hover {
+  transform: scale(1.2);
+  box-shadow: 0 0 20px rgba(245, 158, 11, 1), 0 2px 8px rgba(0, 0, 0, 0.7);
+}

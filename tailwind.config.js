@@ -46,7 +46,7 @@ export default {
       },
       fontFamily: {
         sans: ['Tektur', 'sans-serif'],
-        mono: ['Tektur', 'JetBrains Mono', 'monospace'],
+        mono: ['Tektur', 'sans-serif'],
         display: ['Tektur', 'sans-serif'],
         accent: ['Inter', 'system-ui', 'sans-serif'],
         body: ['Tektur', 'sans-serif']

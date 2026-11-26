@@ -10,6 +10,10 @@
   html, body {
     font-family: 'Tektur', sans-serif;
   }
+
+  code, kbd, samp, pre, .font-mono {
+    font-family: 'Tektur', sans-serif !important;
+  }
 }
 
 .font-accent {

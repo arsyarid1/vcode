@@ -807,7 +807,7 @@ export const QREditor: React.FC<QREditorProps> = ({
                             : 'dark-gold-inactive-button'
                         }`}
                       >
-                        {frame === 'stamp' ? 'Stamp 🎟️' : frame === 'none' ? 'Clean' : 'Minimal'}
+                        {frame === 'stamp' ? 'Stamp' : frame === 'none' ? 'Clean' : 'Minimal'}
                       </button>
                     ))}
                   </div>

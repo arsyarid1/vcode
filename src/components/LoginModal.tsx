@@ -10,8 +10,8 @@ interface LoginModalProps {
 }
 
 export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLoginSuccess }) => {
-  const [email, setEmail] = useState('arsya@studio.io');
-  const [password, setPassword] = useState('arsya2026');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   if (!isOpen) return null;
@@ -73,7 +73,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
               type="text"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="arsya@studio.io"
+              placeholder="admin@vcode.dev"
               className="mt-1.5 w-full px-4 py-2.5 rounded-xl glass-input text-white text-sm outline-none font-mono"
             />
           </div>
@@ -89,11 +89,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen, onClose, onLogin
               placeholder="••••••••"
               className="mt-1.5 w-full px-4 py-2.5 rounded-xl glass-input text-white text-sm outline-none font-mono"
             />
-          </div>
-
-          <div className="p-3 rounded-xl bg-gold-500/10 border border-gold-metallic/20 text-xs text-zinc-300 leading-relaxed">
-            <span className="font-semibold text-gold-300">Default Access: </span>
-            <code className="text-gold-200">arsya@studio.io</code> / <code className="text-gold-200">arsya2026</code>
           </div>
 
           <button

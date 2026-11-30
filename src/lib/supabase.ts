@@ -55,99 +55,89 @@ const DEFAULT_STUDIO_CONFIG: StudioDesignConfig = {
   errorCorrectionLevel: 'H'
 };
 
-// Default seed QR code
-const DEFAULT_SEED_QR: QRCodeRecord[] = [
-  {
-    id: 'demo-sample-1',
-    title: 'Arsya Studio — Editorial Visual QR',
-    slug: 'arsya-studio',
-    target_url: 'https://arsya.studio',
-    type: 'dynamic_url',
-    qr_type: 'dynamic_url',
-    design_config: DEFAULT_STUDIO_CONFIG,
-    qr_config_json: DEFAULT_STUDIO_CONFIG,
-    image_preview: null,
-    is_active: true,
-    created_at: new Date(Date.now() - 86400000 * 5).toISOString(),
-    total_scans: 48
-  },
-  {
-    id: 'demo-sample-2',
-    title: 'Cyberpunk Neon Vibe 2026',
-    slug: 'cyber2026',
-    target_url: 'https://arsya.studio/projects',
-    type: 'dynamic_url',
-    qr_type: 'dynamic_url',
-    design_config: {
-      ...DEFAULT_STUDIO_CONFIG,
-      dotScale: 0.32,
-      dotShape: 'circle',
-      finderStyle: 'dot',
-      imageColorMode: 'duotone',
-      duotoneDark: '#050515',
-      duotoneLight: '#06b6d4',
-      backgroundImage: 'https://images.unsplash.com/photo-1578632767115-351597cf2477?q=80&w=600&auto=format&fit=crop'
-    },
-    qr_config_json: {
-      ...DEFAULT_STUDIO_CONFIG,
-      dotScale: 0.32,
-      dotShape: 'circle',
-      finderStyle: 'dot',
-      imageColorMode: 'duotone',
-      duotoneDark: '#050515',
-      duotoneLight: '#06b6d4',
-      backgroundImage: 'https://images.unsplash.com/photo-1578632767115-351597cf2477?q=80&w=600&auto=format&fit=crop'
-    },
-    image_preview: null,
-    is_active: true,
-    created_at: new Date(Date.now() - 86400000 * 2).toISOString(),
-    total_scans: 26
+// Auto-purge legacy demo dummy records from previous sessions
+export function purgeDummyData(): void {
+  try {
+    const rawQRs = localStorage.getItem(LOCAL_STORAGE_QR_KEY);
+    if (rawQRs) {
+      const qrs: QRCodeRecord[] = JSON.parse(rawQRs);
+      const cleaned = qrs.filter(q => q.id !== 'demo-sample-1' && q.id !== 'demo-sample-2' && !q.title?.includes('Cyberpunk Neon'));
+      localStorage.setItem(LOCAL_STORAGE_QR_KEY, JSON.stringify(cleaned));
+    }
+    const rawLogs = localStorage.getItem(LOCAL_STORAGE_LOGS_KEY);
+    if (rawLogs) {
+      const logs: ScanLog[] = JSON.parse(rawLogs);
+      const cleanedLogs = logs.filter(l => !String(l.id).startsWith('seed-') && l.qr_id !== 'demo-sample-1' && l.qr_id !== 'demo-sample-2');
+      localStorage.setItem(LOCAL_STORAGE_LOGS_KEY, JSON.stringify(cleanedLogs));
+    }
+  } catch (e) {
+    console.warn('Purge dummy error:', e);
   }
-];
+}
 
-// Seed mock logs for demonstration in analytics
-const generateSeedLogs = (qrId: string, count: number): ScanLog[] => {
-  const devices: ('mobile' | 'desktop' | 'tablet')[] = ['mobile', 'mobile', 'mobile', 'desktop', 'desktop', 'tablet'];
-  const oss = ['iOS', 'iOS', 'Android', 'Android', 'Windows 10/11', 'macOS'];
-  const browsers = ['Safari', 'Chrome', 'Chrome', 'Firefox', 'Edge'];
-  const cities = ['Jakarta', 'Surabaya', 'Bandung', 'Bali', 'Singapore', 'Tokyo'];
-  const logs: ScanLog[] = [];
+// Immediately purge on module load
+if (typeof window !== 'undefined') {
+  purgeDummyData();
+}
 
-  for (let i = 0; i < count; i++) {
-    const daysAgo = Math.floor(Math.random() * 14);
-    const date = new Date(Date.now() - daysAgo * 86400000 - Math.random() * 3600000 * 12);
-    logs.push({
-      id: `seed-${qrId}-${i}`,
-      qr_id: qrId,
-      scanned_at: date.toISOString(),
-      device_type: devices[Math.floor(Math.random() * devices.length)],
-      os: oss[Math.floor(Math.random() * oss.length)],
-      browser: browsers[Math.floor(Math.random() * browsers.length)],
-      referrer: 'Camera Scan',
-      country: 'Indonesia',
-      city: cities[Math.floor(Math.random() * cities.length)]
-    });
+/**
+ * Live Supabase Database Health Check
+ */
+export async function checkSupabaseStatus(): Promise<{ connected: boolean; tablesReady: boolean; message: string }> {
+  if (!isSupabaseConfigured || !supabase) {
+    return {
+      connected: false,
+      tablesReady: false,
+      message: 'Supabase credentials not configured. Using local persistence.'
+    };
   }
-  return logs.sort((a, b) => new Date(b.scanned_at).getTime() - new Date(a.scanned_at).getTime());
-};
+
+  try {
+    const { error } = await supabase.from('qr_codes').select('id').limit(1);
+    if (error) {
+      if (error.code === 'PGRST205' || error.message.includes('Could not find the table')) {
+        return {
+          connected: true,
+          tablesReady: false,
+          message: 'Supabase connected, but tables (qr_codes) are not created yet. Please execute supabase_schema.sql.'
+        };
+      }
+      return {
+        connected: false,
+        tablesReady: false,
+        message: `Supabase error: ${error.message}`
+      };
+    }
+    return {
+      connected: true,
+      tablesReady: true,
+      message: 'Supabase Cloud Database connected and synchronized.'
+    };
+  } catch (err: any) {
+    return {
+      connected: false,
+      tablesReady: false,
+      message: err?.message || 'Failed to reach Supabase server.'
+    };
+  }
+}
 
 function getLocalQRCodes(): QRCodeRecord[] {
   try {
     const item = localStorage.getItem(LOCAL_STORAGE_QR_KEY);
-    if (!item) {
-      localStorage.setItem(LOCAL_STORAGE_QR_KEY, JSON.stringify(DEFAULT_SEED_QR));
-      return DEFAULT_SEED_QR;
-    }
+    if (!item) return [];
     const parsed: QRCodeRecord[] = JSON.parse(item);
-    return parsed.map((q) => ({
-      ...q,
-      type: q.type || q.qr_type || 'dynamic_url',
-      design_config: q.design_config || q.qr_config_json || DEFAULT_STUDIO_CONFIG,
-      qr_type: q.type || q.qr_type || 'dynamic_url',
-      qr_config_json: q.design_config || q.qr_config_json || DEFAULT_STUDIO_CONFIG
-    }));
+    return parsed
+      .filter((q) => q.id !== 'demo-sample-1' && q.id !== 'demo-sample-2')
+      .map((q) => ({
+        ...q,
+        type: q.type || q.qr_type || 'dynamic_url',
+        design_config: q.design_config || q.qr_config_json || DEFAULT_STUDIO_CONFIG,
+        qr_type: q.type || q.qr_type || 'dynamic_url',
+        qr_config_json: q.design_config || q.qr_config_json || DEFAULT_STUDIO_CONFIG
+      }));
   } catch {
-    return DEFAULT_SEED_QR;
+    return [];
   }
 }
 
@@ -162,15 +152,9 @@ function saveLocalQRCodes(qrs: QRCodeRecord[]): void {
 function getLocalLogs(): ScanLog[] {
   try {
     const item = localStorage.getItem(LOCAL_STORAGE_LOGS_KEY);
-    if (!item) {
-      const initialLogs = [
-        ...generateSeedLogs('demo-sample-1', 48),
-        ...generateSeedLogs('demo-sample-2', 26)
-      ];
-      localStorage.setItem(LOCAL_STORAGE_LOGS_KEY, JSON.stringify(initialLogs));
-      return initialLogs;
-    }
-    return JSON.parse(item);
+    if (!item) return [];
+    const parsed: ScanLog[] = JSON.parse(item);
+    return parsed.filter((l) => !String(l.id).startsWith('seed-') && l.qr_id !== 'demo-sample-1' && l.qr_id !== 'demo-sample-2');
   } catch {
     return [];
   }
@@ -182,6 +166,22 @@ function saveLocalLogs(logs: ScanLog[]): void {
   } catch (e) {
     console.warn('LocalStorage save logs failed:', e);
   }
+}
+
+function isValidUUID(id: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+}
+
+export function ensureValidUUID(id?: string): string {
+  if (id && isValidUUID(id)) return id;
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = Math.random() * 16 | 0;
+    const v = c === 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
 }
 
 // -------------------------------------------------------------
@@ -196,8 +196,8 @@ export async function fetchQRCodes(): Promise<QRCodeRecord[]> {
         .select('*')
         .order('created_at', { ascending: false });
 
-      if (!error && data && data.length > 0) {
-        // Fetch scan counts
+      if (!error && Array.isArray(data)) {
+        // Fetch scan counts from Supabase
         const { data: logsData } = await supabase.from('scan_logs').select('qr_id');
         const countMap: Record<string, number> = {};
         if (logsData) {
@@ -238,8 +238,10 @@ export async function fetchQRCodes(): Promise<QRCodeRecord[]> {
 }
 
 export async function saveQRCode(qr: QRCodeRecord): Promise<{ success: boolean; data?: QRCodeRecord; error?: string }> {
+  const cleanId = ensureValidUUID(qr.id);
   const normalized: QRCodeRecord = {
     ...qr,
+    id: cleanId,
     type: qr.type || qr.qr_type || 'dynamic_url',
     qr_type: qr.type || qr.qr_type || 'dynamic_url',
     design_config: qr.design_config || qr.qr_config_json || DEFAULT_STUDIO_CONFIG,
@@ -248,7 +250,7 @@ export async function saveQRCode(qr: QRCodeRecord): Promise<{ success: boolean; 
 
   // Always update local storage first (Optimistic)
   const current = getLocalQRCodes();
-  const existingIdx = current.findIndex((item) => item.id === qr.id);
+  const existingIdx = current.findIndex((item) => item.id === cleanId);
   let updatedList: QRCodeRecord[];
   if (existingIdx >= 0) {
     updatedList = [...current];
@@ -444,14 +446,11 @@ export async function fetchAnalytics(qrId: string): Promise<AnalyticsSummary> {
 
   if (logs.length === 0) {
     logs = getLocalLogs().filter((l) => l.qr_id === qrId);
-    if (logs.length === 0 && (qrId === 'demo-sample-1' || qrId === 'demo-sample-2')) {
-      logs = generateSeedLogs(qrId, qrId === 'demo-sample-1' ? 48 : 26);
-    }
   }
 
   const totalScans = logs.length;
   const uniqueVisitorSet = new Set(logs.map((l) => `${l.os}-${l.browser}-${l.device_type}`));
-  const uniqueVisitors = Math.max(1, Math.min(totalScans, Math.round(uniqueVisitorSet.size * 1.5)));
+  const uniqueVisitors = totalScans > 0 ? Math.max(1, Math.min(totalScans, Math.round(uniqueVisitorSet.size * 1.5))) : 0;
 
   // Device counts
   const deviceCounts: Record<string, number> = {};

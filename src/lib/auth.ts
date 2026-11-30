@@ -28,7 +28,7 @@ export function loginAdmin(email: string, pass: string): { success: boolean; use
 
   return {
     success: false,
-    error: 'Invalid credentials. Use arsya@studio.io / arsya2026 to unlock Dynamic Tracking.'
+    error: 'Invalid email or password. Please try again.'
   };
 }
 

@@ -25,36 +25,77 @@ import {
 } from 'recharts';
 
 interface AnalyticsViewProps {
-  qr: QRCodeRecord;
+  qr: QRCodeRecord | null | undefined;
   onBack: () => void;
-  onEdit: (qr: QRCodeRecord) => void;
+  onEdit?: (qr: QRCodeRecord) => void;
+  onNavigateToStudio?: () => void;
 }
 
-export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ qr, onBack, onEdit }) => {
+export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ qr, onBack, onEdit, onNavigateToStudio }) => {
   const [data, setData] = useState<AnalyticsSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [simulating, setSimulating] = useState(false);
   const [justSimulated, setJustSimulated] = useState(false);
 
+  const qrId = qr?.id;
+
   const loadData = async () => {
+    if (!qrId) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
-    const summary = await fetchAnalytics(qr.id);
+    const summary = await fetchAnalytics(qrId);
     setData(summary);
     setLoading(false);
   };
 
   useEffect(() => {
     loadData();
-  }, [qr.id]);
+  }, [qrId]);
 
   const handleSimulateScan = async () => {
+    if (!qrId) return;
     setSimulating(true);
-    await recordScan(qr.id);
+    await recordScan(qrId);
     await loadData();
     setSimulating(false);
     setJustSimulated(true);
     setTimeout(() => setJustSimulated(false), 3000);
   };
+
+  // Safe Empty State if no QR selected or available
+  if (!qr) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-20 text-center space-y-6 animate-fadeIn">
+        <div className="w-16 h-16 rounded-3xl bg-gold-500/10 border border-gold-metallic/30 flex items-center justify-center mx-auto text-gold-300 shadow-[0_0_25px_rgba(229,184,88,0.25)]">
+          <BarChart3 className="w-8 h-8 text-gold-metallic" />
+        </div>
+        <div className="space-y-2">
+          <h2 className="text-2xl font-bold text-white font-display">No Campaign Telemetry Available</h2>
+          <p className="text-xs text-zinc-400 font-accent max-w-md mx-auto leading-relaxed">
+            There are currently no active QR campaigns with telemetry. Create and publish a QR code in the Studio to inspect real-time scan analytics.
+          </p>
+        </div>
+        <div className="flex items-center justify-center gap-3 pt-2">
+          <button
+            onClick={onBack}
+            className="px-6 py-2.5 rounded-xl dark-gold-inactive-button text-xs font-bold font-mono transition-all cursor-pointer"
+          >
+            Go to Dashboard
+          </button>
+          {onNavigateToStudio && (
+            <button
+              onClick={onNavigateToStudio}
+              className="px-6 py-2.5 rounded-xl dark-gold-glow-button text-xs font-bold font-mono transition-all cursor-pointer"
+            >
+              Open Studio
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-fadeIn">
@@ -100,12 +141,14 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ qr, onBack, onEdit
         </div>
 
         <div className="flex items-center gap-3">
-          <button
-            onClick={() => onEdit(qr)}
-            className="px-4 py-2 rounded-xl dark-gold-inactive-button text-sm font-medium transition-all"
-          >
-            Edit Design in Studio
-          </button>
+          {onEdit && (
+            <button
+              onClick={() => onEdit(qr)}
+              className="px-4 py-2 rounded-xl dark-gold-inactive-button text-sm font-medium transition-all cursor-pointer"
+            >
+              Edit Design in Studio
+            </button>
+          )}
           <button
             onClick={loadData}
             disabled={loading}

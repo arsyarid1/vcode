@@ -6,6 +6,7 @@ import { AnalyticsView } from './components/AnalyticsView';
 import { RedirectHandler } from './components/RedirectHandler';
 import { LoginModal } from './components/LoginModal';
 import { ApiDocsModal } from './components/ApiDocsModal';
+import { SchemaModal } from './components/SchemaModal';
 import { QRCodeRecord, AuthUser } from './types';
 import { fetchQRCodes } from './lib/supabase';
 import { getStoredAuth, logoutAdmin } from './lib/auth';
@@ -17,6 +18,7 @@ export const App: React.FC = () => {
   const [analyticsQR, setAnalyticsQR] = useState<QRCodeRecord | null>(null);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [isApiModalOpen, setIsApiModalOpen] = useState(false);
+  const [isSchemaModalOpen, setIsSchemaModalOpen] = useState(false);
   const [authUser, setAuthUser] = useState<AuthUser | null>(() => getStoredAuth());
   const [redirectSlug, setRedirectSlug] = useState<string | null>(null);
 
@@ -128,7 +130,7 @@ export const App: React.FC = () => {
           />
         )}
 
-        {activeTab === 'dashboard' && authUser?.role === 'admin' && (
+        {activeTab === 'dashboard' && (
           <Dashboard
             qrList={qrList}
             onRefresh={loadQRs}
@@ -138,14 +140,16 @@ export const App: React.FC = () => {
               setEditingQR(null);
               setActiveTab('editor');
             }}
+            onOpenSchemaModal={() => setIsSchemaModalOpen(true)}
           />
         )}
 
-        {activeTab === 'analytics' && authUser?.role === 'admin' && (
+        {activeTab === 'analytics' && (
           <AnalyticsView
-            qr={analyticsQR || qrList[0]}
+            qr={analyticsQR || qrList[0] || null}
             onBack={() => setActiveTab('dashboard')}
             onEdit={handleEditQR}
+            onNavigateToStudio={() => setActiveTab('editor')}
           />
         )}
       </main>
@@ -190,6 +194,11 @@ export const App: React.FC = () => {
       <ApiDocsModal
         isOpen={isApiModalOpen}
         onClose={() => setIsApiModalOpen(false)}
+      />
+
+      <SchemaModal
+        isOpen={isSchemaModalOpen}
+        onClose={() => setIsSchemaModalOpen(false)}
       />
     </div>
   );

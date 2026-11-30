@@ -37,39 +37,37 @@ export const Navbar: React.FC<NavbarProps> = ({
         />
       </div>
 
-      {/* Navigation Tabs (Only when Admin is logged in, Studio tab removed as requested) */}
-      {isAdmin && (
-        <nav className="flex items-center p-1 rounded-xl bg-black/40 border border-gold-metallic/20 backdrop-blur-md">
-          <button
-            onClick={() => setActiveTab('dashboard')}
-            className={`px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-2 cursor-pointer relative ${
-              activeTab === 'dashboard'
-                ? 'dark-gold-glow-button font-bold text-gold-200'
-                : 'text-zinc-400 hover:text-white'
-            }`}
-          >
-            <LayoutDashboard className="w-3.5 h-3.5" />
-            <span>Dashboard</span>
-            {qrCount > 0 && (
-              <span className="text-[10px] px-1.5 py-0.2 rounded-full font-bold bg-gold-500/20 text-gold-300 border border-gold-metallic/30">
-                {qrCount}
-              </span>
-            )}
-          </button>
+      {/* Navigation Tabs */}
+      <nav className="flex items-center p-1 rounded-xl bg-black/40 border border-gold-metallic/20 backdrop-blur-md">
+        <button
+          onClick={() => setActiveTab('dashboard')}
+          className={`px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-2 cursor-pointer relative ${
+            activeTab === 'dashboard'
+              ? 'dark-gold-glow-button font-bold text-gold-200'
+              : 'text-zinc-400 hover:text-white'
+          }`}
+        >
+          <LayoutDashboard className="w-3.5 h-3.5" />
+          <span>Dashboard</span>
+          {qrCount > 0 && (
+            <span className="text-[10px] px-1.5 py-0.2 rounded-full font-bold bg-gold-500/20 text-gold-300 border border-gold-metallic/30">
+              {qrCount}
+            </span>
+          )}
+        </button>
 
-          <button
-            onClick={() => setActiveTab('analytics')}
-            className={`px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-2 cursor-pointer ${
-              activeTab === 'analytics'
-                ? 'dark-gold-glow-button font-bold text-gold-200'
-                : 'text-zinc-400 hover:text-white'
-            }`}
-          >
-            <BarChart3 className="w-3.5 h-3.5" />
-            <span>Analytics</span>
-          </button>
-        </nav>
-      )}
+        <button
+          onClick={() => setActiveTab('analytics')}
+          className={`px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all flex items-center gap-2 cursor-pointer ${
+            activeTab === 'analytics'
+              ? 'dark-gold-glow-button font-bold text-gold-200'
+              : 'text-zinc-400 hover:text-white'
+          }`}
+        >
+          <BarChart3 className="w-3.5 h-3.5" />
+          <span>Analytics</span>
+        </button>
+      </nav>
 
       {/* Right Tools: API & Admin */}
       <div className="flex items-center gap-3">

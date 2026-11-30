@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { QRCodeRecord } from '../types';
-import { updateTargetUrl, toggleQRActive, deleteQRCode } from '../lib/supabase';
+import { updateTargetUrl, toggleQRActive, deleteQRCode, checkSupabaseStatus } from '../lib/supabase';
 import { 
   Search, Link2, ExternalLink, BarChart3, Edit3, Trash2, 
-  Power, Check, Copy, Plus, CheckCircle2, QrCode, Sparkles
+  Power, Check, Copy, Plus, CheckCircle2, QrCode, Sparkles, Database
 } from 'lucide-react';
 
 interface DashboardProps {
@@ -12,6 +12,7 @@ interface DashboardProps {
   onSelectAnalytics: (qr: QRCodeRecord) => void;
   onSelectEdit: (qr: QRCodeRecord) => void;
   onCreateNew: () => void;
+  onOpenSchemaModal?: () => void;
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({
@@ -19,13 +20,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onRefresh,
   onSelectAnalytics,
   onSelectEdit,
-  onCreateNew
+  onCreateNew,
+  onOpenSchemaModal
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [editingTargetId, setEditingTargetId] = useState<string | null>(null);
   const [newTargetUrl, setNewTargetUrl] = useState('');
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [dbStatus, setDbStatus] = useState<{ connected: boolean; tablesReady: boolean; message: string } | null>(null);
+
+  useEffect(() => {
+    checkSupabaseStatus().then(setDbStatus);
+  }, []);
 
   const filteredQRs = qrList.filter((qr) => 
     qr.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -88,6 +95,23 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
 
         <div className="flex items-center gap-3">
+          {dbStatus && (
+            <button
+              onClick={onOpenSchemaModal}
+              className={`px-3 py-1.5 rounded-xl text-xs font-mono flex items-center gap-1.5 border transition-all cursor-pointer ${
+                dbStatus.tablesReady
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
+                  : dbStatus.connected
+                  ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.2)]'
+                  : 'bg-zinc-800/60 border-zinc-700 text-zinc-400'
+              }`}
+              title={dbStatus.message}
+            >
+              <Database className="w-3.5 h-3.5" />
+              <span>{dbStatus.tablesReady ? 'Supabase Connected' : dbStatus.connected ? 'Supabase: SQL Setup Required' : 'Local Storage Mode'}</span>
+            </button>
+          )}
+
           <button
             onClick={onCreateNew}
             className="px-5 py-2.5 rounded-xl glass-button-primary font-bold text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer shadow-lg"

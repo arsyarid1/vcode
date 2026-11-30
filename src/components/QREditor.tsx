@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { StudioDesignConfig, QRCodeRecord, QRType, ColorFilterMode, DotShape, FinderStyle, FrameStyle, AuthUser } from '../types';
 import { renderHalftoneQR, exportToSVG, downloadSVG, exportHighResPNG, exportToPNG, getCachedImage, verifyCanvasScannability } from '../utils/qrHalftoneEngine';
-import { saveQRCode } from '../lib/supabase';
+import { saveQRCode, ensureValidUUID } from '../lib/supabase';
 import { 
   Upload, Image as ImageIcon, 
   Download, Save, Check, Move, Zap, Lock, Unlock, 
@@ -216,7 +216,7 @@ export const QREditor: React.FC<QREditorProps> = ({
     }
 
     const record: QRCodeRecord = {
-      id: initialQR?.id || `qr-${Date.now()}`,
+      id: ensureValidUUID(initialQR?.id),
       title: title || 'Visual Halftone QR',
       slug,
       target_url: qrType === 'dynamic_url' && isAdmin ? targetUrl : staticText,

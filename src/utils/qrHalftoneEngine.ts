@@ -342,44 +342,52 @@ export async function renderHalftoneQR(
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, renderResolution, renderResolution);
 
-    // 3. Render Background Image synchronously with caching (Zero Blinking)
+    // 3. Render Background Image synchronously with caching (Zero Blinking & Capped Filter Size)
     if (config.backgroundImage) {
       const img = await getCachedImage(config.backgroundImage);
       if (img) {
+        // Cap filter processing to max 2048px (or native image size) to avoid billions of loop iterations
+        // and allow instant 2x, 4x, 6x, 8x exports without freezing the browser thread
+        const filterResolution = Math.min(renderResolution, 2048);
         const offCanvas = document.createElement('canvas');
-        offCanvas.width = renderResolution;
-        offCanvas.height = renderResolution;
+        offCanvas.width = filterResolution;
+        offCanvas.height = filterResolution;
         const offCtx = offCanvas.getContext('2d');
 
         if (offCtx) {
           offCtx.fillStyle = '#ffffff';
-          offCtx.fillRect(0, 0, renderResolution, renderResolution);
+          offCtx.fillRect(0, 0, filterResolution, filterResolution);
 
           const zoom = config.imageZoom || 1.0;
-          const panX = ((config.imagePanX || 0) / 100) * (qrPixelSize / 2);
-          const panY = ((config.imagePanY || 0) / 100) * (qrPixelSize / 2);
+          const panX = ((config.imagePanX || 0) / 100) * (filterResolution / 2);
+          const panY = ((config.imagePanY || 0) / 100) * (filterResolution / 2);
 
           const imgAspect = img.width / img.height;
-          let dw = qrPixelSize * zoom;
-          let dh = qrPixelSize * zoom;
+          let dw = filterResolution * zoom;
+          let dh = filterResolution * zoom;
 
           if (imgAspect > 1) {
-            dw = qrPixelSize * imgAspect * zoom;
+            dw = filterResolution * imgAspect * zoom;
+            dh = filterResolution * zoom;
           } else {
-            dh = (qrPixelSize / imgAspect) * zoom;
+            dw = filterResolution * zoom;
+            dh = (filterResolution / imgAspect) * zoom;
           }
 
-          const dx = qrPixelX + (qrPixelSize - dw) / 2 + panX;
-          const dy = qrPixelY + (qrPixelSize - dh) / 2 + panY;
+          const dx = (filterResolution - dw) / 2 + panX;
+          const dy = (filterResolution - dh) / 2 + panY;
 
           offCtx.drawImage(img, dx, dy, dw, dh);
-          applyImageFilters(offCtx, renderResolution, renderResolution, config);
+          applyImageFilters(offCtx, filterResolution, filterResolution, config);
 
+          // Draw the processed filtered image onto the destination canvas within QR bounds
           ctx.save();
           ctx.beginPath();
           ctx.rect(qrPixelX, qrPixelY, qrPixelSize, qrPixelSize);
           ctx.clip();
-          ctx.drawImage(offCanvas, 0, 0);
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(offCanvas, 0, 0, filterResolution, filterResolution, qrPixelX, qrPixelY, qrPixelSize, qrPixelSize);
           ctx.restore();
         }
       }
@@ -666,6 +674,8 @@ export function verifyCanvasScannability(
 
 /**
  * Multi-Resolution High-Quality PNG Exporter
+ * Uses toBlob & URL.createObjectURL to support large 2048, 4096, 6144, and 8192px exports
+ * without running into base64 string length limits or browser download URL truncations.
  */
 export async function exportHighResPNG(
   text: string,
@@ -674,28 +684,81 @@ export async function exportHighResPNG(
   filename: string = 'vcode-halftone-qr.png'
 ): Promise<void> {
   const baseSize = 1024;
-  const targetResolution = baseSize * scaleFactor;
+  let targetResolution = baseSize * scaleFactor;
 
   const offCanvas = document.createElement('canvas');
   offCanvas.width = targetResolution;
   offCanvas.height = targetResolution;
 
+  const ctx = offCanvas.getContext('2d');
+  if (!ctx) {
+    // If GPU buffer allocation fails at 8192px on this device, gracefully clamp to 4096px
+    targetResolution = 4096;
+    offCanvas.width = targetResolution;
+    offCanvas.height = targetResolution;
+  }
+
   await renderHalftoneQR(offCanvas, text, config, targetResolution, true);
 
-  const link = document.createElement('a');
-  link.download = filename;
-  link.href = offCanvas.toDataURL('image/png', 1.0);
-  link.click();
+  return new Promise<void>((resolve, reject) => {
+    try {
+      offCanvas.toBlob((blob) => {
+        if (!blob) {
+          // Fallback to toDataURL if toBlob returns null
+          try {
+            const dataUrl = offCanvas.toDataURL('image/png', 1.0);
+            const link = document.createElement('a');
+            link.download = filename;
+            link.href = dataUrl;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            resolve();
+          } catch (dataErr) {
+            reject(dataErr);
+          }
+          return;
+        }
+
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.download = filename;
+        link.href = url;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 15000);
+        resolve();
+      }, 'image/png');
+    } catch (err) {
+      reject(err);
+    }
+  });
 }
 
 /**
  * PNG Exporter for existing canvas
  */
 export function exportToPNG(canvas: HTMLCanvasElement, filename: string = 'vcode-halftone-qr.png'): void {
-  const link = document.createElement('a');
-  link.download = filename;
-  link.href = canvas.toDataURL('image/png', 1.0);
-  link.click();
+  canvas.toBlob((blob) => {
+    if (!blob) {
+      const link = document.createElement('a');
+      link.download = filename;
+      link.href = canvas.toDataURL('image/png', 1.0);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = filename;
+    link.href = url;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 15000);
+  }, 'image/png');
 }
 
 /**

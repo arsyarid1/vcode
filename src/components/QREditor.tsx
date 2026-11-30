@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { StudioDesignConfig, QRCodeRecord, QRType, ColorFilterMode, DotShape, FinderStyle, FrameStyle, AuthUser } from '../types';
-import { renderHalftoneQR, exportToSVG, downloadSVG, exportHighResPNG, getCachedImage, verifyCanvasScannability } from '../utils/qrHalftoneEngine';
+import { renderHalftoneQR, exportToSVG, downloadSVG, exportHighResPNG, exportToPNG, getCachedImage, verifyCanvasScannability } from '../utils/qrHalftoneEngine';
 import { saveQRCode } from '../lib/supabase';
 import { 
   Upload, Image as ImageIcon, 
@@ -237,10 +237,26 @@ export const QREditor: React.FC<QREditorProps> = ({
   };
 
   const handleDownloadPNG = async () => {
-    setIsExporting(true);
-    const filename = `vcode-${downloadScale}x.png`;
-    await exportHighResPNG(encodedPayload, config, downloadScale, filename);
-    setIsExporting(false);
+    try {
+      setIsExporting(true);
+      const filename = `vcode-${downloadScale}x.png`;
+      await exportHighResPNG(encodedPayload, config, downloadScale, filename);
+    } catch (err) {
+      console.error('High-res export error:', err);
+      try {
+        if (downloadScale > 2) {
+          await exportHighResPNG(encodedPayload, config, 2, `vcode-2x.png`);
+        } else if (canvasRef.current) {
+          exportToPNG(canvasRef.current, `vcode-1x.png`);
+        }
+      } catch (fallbackErr) {
+        if (canvasRef.current) {
+          exportToPNG(canvasRef.current, `vcode-1x.png`);
+        }
+      }
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const handleDownloadSVG = () => {

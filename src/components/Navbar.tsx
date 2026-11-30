@@ -25,14 +25,16 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header className="glass-panel rounded-2xl w-full max-w-7xl mx-auto px-6 h-16 flex items-center justify-between transition-all duration-300 border border-gold-metallic/25 shadow-[0_10px_35px_rgba(0,0,0,0.7)]">
-      {/* Brand: Plain typography 'vcode' without logo icon */}
+      {/* Brand Logo & Typography */}
       <div 
-        className="cursor-pointer group flex items-center" 
+        className="cursor-pointer group flex items-center gap-2.5" 
         onClick={() => setActiveTab('editor')}
       >
-        <span className="font-extrabold text-2xl tracking-tighter text-gold-300 font-display drop-shadow-[0_0_15px_rgba(229,184,88,0.5)] group-hover:text-gold-200 transition-colors">
-          vcode
-        </span>
+        <img 
+          src="/vcode-logo.webp" 
+          alt="vcode" 
+          className="h-8 sm:h-9 w-auto object-contain drop-shadow-[0_0_15px_rgba(229,184,88,0.45)] group-hover:scale-105 transition-transform" 
+        />
       </div>
 
       {/* Navigation Tabs (Only when Admin is logged in, Studio tab removed as requested) */}

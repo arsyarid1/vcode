@@ -153,11 +153,11 @@ export const App: React.FC = () => {
       {/* Clean Minimal Footer */}
       <footer className="relative z-10 border-t border-gold-metallic/15 py-6 px-4 bg-black/40 backdrop-blur-xl text-center text-xs text-zinc-400 mt-12">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-3">
             <img 
               src="/vcode-logo.webp" 
               alt="vcode" 
-              className="h-6 w-auto object-contain opacity-90 hover:opacity-100 transition-opacity" 
+              className="h-8 w-auto object-contain drop-shadow-[0_0_15px_rgba(229,184,88,0.4)] opacity-95 hover:opacity-100 hover:scale-105 transition-all" 
             />
             <span className="text-zinc-600">•</span>
             <span className="text-zinc-400 font-accent text-xs">

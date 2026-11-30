@@ -25,7 +25,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header className="glass-panel rounded-2xl w-full max-w-7xl mx-auto px-6 h-16 flex items-center justify-between transition-all duration-300 border border-gold-metallic/25 shadow-[0_10px_35px_rgba(0,0,0,0.7)]">
-      {/* Brand Logo & Typography */}
+      {/* Brand Logo */}
       <div 
         className="cursor-pointer group flex items-center gap-2.5" 
         onClick={() => setActiveTab('editor')}
@@ -33,7 +33,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         <img 
           src="/vcode-logo.webp" 
           alt="vcode" 
-          className="h-8 sm:h-9 w-auto object-contain drop-shadow-[0_0_15px_rgba(229,184,88,0.45)] group-hover:scale-105 transition-transform" 
+          className="h-10 sm:h-11 w-auto max-w-[200px] object-contain drop-shadow-[0_0_20px_rgba(229,184,88,0.55)] group-hover:scale-105 transition-transform" 
         />
       </div>
 

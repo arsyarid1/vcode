@@ -145,7 +145,13 @@ function saveLocalQRCodes(qrs: QRCodeRecord[]): void {
   try {
     localStorage.setItem(LOCAL_STORAGE_QR_KEY, JSON.stringify(qrs));
   } catch (e) {
-    console.warn('LocalStorage save failed:', e);
+    console.warn('LocalStorage save failed, stripping image_preview to ensure persistence:', e);
+    try {
+      const lightweight = qrs.map((q) => ({ ...q, image_preview: null }));
+      localStorage.setItem(LOCAL_STORAGE_QR_KEY, JSON.stringify(lightweight));
+    } catch (err2) {
+      console.error('LocalStorage critical save error:', err2);
+    }
   }
 }
 

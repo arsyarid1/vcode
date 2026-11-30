@@ -207,13 +207,28 @@ export const QREditor: React.FC<QREditorProps> = ({
     setDragStart(null);
   };
 
+  // Efficient 160x160 thumbnail to prevent localStorage quota overflow
+  const createSmallThumbnail = (source: HTMLCanvasElement | null): string | null => {
+    if (!source) return null;
+    try {
+      const thumb = document.createElement('canvas');
+      thumb.width = 160;
+      thumb.height = 160;
+      const tCtx = thumb.getContext('2d');
+      if (!tCtx) return null;
+      tCtx.imageSmoothingEnabled = true;
+      tCtx.imageSmoothingQuality = 'high';
+      tCtx.drawImage(source, 0, 0, 160, 160);
+      return thumb.toDataURL('image/jpeg', 0.7);
+    } catch {
+      return null;
+    }
+  };
+
   // Save to database
   const handleSave = async () => {
     setIsSaving(true);
-    let preview: string | null = null;
-    if (canvasRef.current) {
-      preview = canvasRef.current.toDataURL('image/jpeg', 0.85);
-    }
+    const preview = createSmallThumbnail(canvasRef.current);
 
     const record: QRCodeRecord = {
       id: ensureValidUUID(initialQR?.id),

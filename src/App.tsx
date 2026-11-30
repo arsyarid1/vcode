@@ -12,7 +12,33 @@ import { fetchQRCodes } from './lib/supabase';
 import { getStoredAuth, logoutAdmin } from './lib/auth';
 
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'editor' | 'dashboard' | 'analytics'>('editor');
+  const getInitialTab = (): 'editor' | 'dashboard' | 'analytics' => {
+    if (typeof window === 'undefined') return 'editor';
+    const hash = window.location.hash;
+    if (hash.includes('/dashboard')) return 'dashboard';
+    if (hash.includes('/analytics')) return 'analytics';
+    const saved = localStorage.getItem('vcode_active_tab');
+    if (saved === 'dashboard' || saved === 'analytics') return saved;
+    return 'editor';
+  };
+
+  const [activeTab, setActiveTabState] = useState<'editor' | 'dashboard' | 'analytics'>(getInitialTab);
+
+  const setActiveTab = (tab: 'editor' | 'dashboard' | 'analytics') => {
+    setActiveTabState(tab);
+    try {
+      localStorage.setItem('vcode_active_tab', tab);
+      if (tab === 'dashboard') {
+        window.location.hash = '#/dashboard';
+      } else if (tab === 'analytics') {
+        window.location.hash = '#/analytics';
+      } else {
+        window.location.hash = '#/';
+      }
+    } catch (e) {
+      console.warn('Failed to save tab:', e);
+    }
+  };
   const [qrList, setQrList] = useState<QRCodeRecord[]>([]);
   const [editingQR, setEditingQR] = useState<QRCodeRecord | null>(null);
   const [analyticsQR, setAnalyticsQR] = useState<QRCodeRecord | null>(null);
@@ -47,6 +73,14 @@ export const App: React.FC = () => {
       if (hashMatch && hashMatch[1]) {
         setRedirectSlug(hashMatch[1]);
         return;
+      }
+      // Sync navigation tabs from hash
+      if (hash.includes('/dashboard')) {
+        setActiveTabState('dashboard');
+      } else if (hash.includes('/analytics')) {
+        setActiveTabState('analytics');
+      } else if (hash === '#/' || hash === '' || hash.includes('/studio')) {
+        setActiveTabState('editor');
       }
     };
 

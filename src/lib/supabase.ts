@@ -330,9 +330,15 @@ export async function fetchQRCodes(): Promise<QRCodeRecord[]> {
 
         const mergedMap = new Map<string, QRCodeRecord>();
 
+        const localById = new Map(localQrs.map((l) => [l.id, l]));
+
         // Add cloud records
         for (const item of data) {
           const norm = normalizeRecord(item);
+          const localMatch = localById.get(norm.id);
+          if (!norm.image_preview && localMatch?.image_preview) {
+            norm.image_preview = localMatch.image_preview;
+          }
           norm.total_scans = cloudCountMap[item.id] ?? localCountMap[item.id] ?? 0;
           mergedMap.set(norm.id, norm);
           // Cache in IndexedDB
@@ -438,7 +444,11 @@ export async function saveQRCode(
           .single();
 
         if (!retry.error && retry.data) {
-          return { success: true, data: normalizeRecord(retry.data), savedToCloud: true };
+          const saved = normalizeRecord(retry.data);
+          if (!saved.image_preview && normalized.image_preview) {
+            saved.image_preview = normalized.image_preview;
+          }
+          return { success: true, data: saved, savedToCloud: true };
         }
       }
 

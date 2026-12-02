@@ -148,7 +148,7 @@ create policy "Allow public insert scan_logs" on public.scan_logs for insert wit
         {/* Footer */}
         <div className="p-6 border-t border-white/[0.08] bg-white/[0.02] backdrop-blur-md flex flex-col sm:flex-row items-center justify-between gap-3 relative z-10">
           <a
-            href="https://supabase.com/dashboard/project/lsvrospsrztuapeykewf/sql/new"
+            href="https://supabase.com/dashboard/project/olpbkpcuvoktfairsytz/sql/new"
             target="_blank"
             rel="noreferrer"
             className="text-xs text-brand-300 hover:text-brand-200 hover:underline flex items-center gap-1 font-medium"

@@ -5,7 +5,7 @@ import { saveQRCode, ensureValidUUID } from '../lib/supabase';
 import { 
   Upload, Image as ImageIcon, 
   Download, Save, Check, Move, Zap, Lock, Unlock, 
-  Trash2, ChevronDown, ChevronUp, CheckSquare, Target
+  Trash2, ChevronDown, ChevronUp, CheckSquare, Target, RefreshCw, AlertCircle
 } from 'lucide-react';
 
 interface QREditorProps {
@@ -46,10 +46,20 @@ export const QREditor: React.FC<QREditorProps> = ({
   const [mobileTab, setMobileTab] = useState<'data' | 'image' | 'subject' | 'style'>('data');
 
   const isAdmin = authUser?.role === 'admin';
+  const [pendingDynamicMode, setPendingDynamicMode] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [qrType, setQrType] = useState<QRType>(() => {
     if (initialQR?.type === 'dynamic_url' && !isAdmin) return 'static_url';
     return initialQR?.type || initialQR?.qr_type || 'static_url';
   });
+
+  // Automatically switch to Dynamic Tracked after user logs in from the Dynamic button
+  useEffect(() => {
+    if (isAdmin && pendingDynamicMode) {
+      setQrType('dynamic_url');
+      setPendingDynamicMode(false);
+    }
+  }, [isAdmin, pendingDynamicMode]);
 
   const [title, setTitle] = useState(initialQR?.title || 'Visual QR Code');
   // Neutral placeholder default
@@ -167,16 +177,53 @@ export const QREditor: React.FC<QREditorProps> = ({
   const processUploadedFile = (file: File) => {
     const reader = new FileReader();
     reader.onload = (event) => {
-      const base64 = event.target?.result as string;
-      getCachedImage(base64).then(() => {
-        setConfig(prev => ({
-          ...prev,
-          backgroundImage: base64,
-          imagePanX: 0,
-          imagePanY: 0,
-          imageZoom: 1.0
-        }));
-      });
+      const rawBase64 = event.target?.result as string;
+      if (!rawBase64) return;
+
+      const applyImage = (finalSrc: string) => {
+        getCachedImage(finalSrc).then(() => {
+          setConfig(prev => ({
+            ...prev,
+            backgroundImage: finalSrc,
+            imagePanX: 0,
+            imagePanY: 0,
+            imageZoom: 1.0
+          }));
+        });
+      };
+
+      // Optimize large uploads (>450KB) to max 1440px so canvas stays fast and persistence never hits limits
+      if (rawBase64.length > 450_000) {
+        const tempImg = new Image();
+        tempImg.onload = () => {
+          const maxDim = 1440;
+          let w = tempImg.width;
+          let h = tempImg.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          const ctx = c.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(tempImg, 0, 0, w, h);
+            applyImage(c.toDataURL('image/jpeg', 0.88));
+          } else {
+            applyImage(rawBase64);
+          }
+        };
+        tempImg.onerror = () => applyImage(rawBase64);
+        tempImg.src = rawBase64;
+      } else {
+        applyImage(rawBase64);
+      }
     };
     reader.readAsDataURL(file);
   };
@@ -227,27 +274,41 @@ export const QREditor: React.FC<QREditorProps> = ({
 
   // Save to database
   const handleSave = async () => {
+    if (isSaving) return;
     setIsSaving(true);
-    const preview = createSmallThumbnail(canvasRef.current);
+    setSaveError(null);
+    try {
+      const preview = createSmallThumbnail(canvasRef.current);
+      const effectiveType: QRType = qrType === 'dynamic_url' && isAdmin ? 'dynamic_url' : 'static_url';
+      const cleanSlug = (slug || Math.random().toString(36).substring(2, 8))
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, '');
 
-    const record: QRCodeRecord = {
-      id: ensureValidUUID(initialQR?.id),
-      title: title || 'Visual Halftone QR',
-      slug,
-      target_url: qrType === 'dynamic_url' && isAdmin ? targetUrl : staticText,
-      type: qrType,
-      qr_type: qrType,
-      design_config: config,
-      qr_config_json: config,
-      image_preview: preview,
-      is_active: initialQR ? initialQR.is_active : true,
-      created_at: initialQR?.created_at || new Date().toISOString()
-    };
+      const record: QRCodeRecord = {
+        id: ensureValidUUID(initialQR?.id),
+        title: title?.trim() || 'Visual Halftone QR',
+        slug: cleanSlug || Math.random().toString(36).substring(2, 8),
+        target_url: (effectiveType === 'dynamic_url' ? targetUrl : staticText)?.trim() || 'https://example.com',
+        type: effectiveType,
+        qr_type: effectiveType,
+        design_config: config,
+        qr_config_json: config,
+        image_preview: preview,
+        is_active: initialQR ? initialQR.is_active : true,
+        created_at: initialQR?.created_at || new Date().toISOString()
+      };
 
-    const res = await saveQRCode(record);
-    setIsSaving(false);
-    if (res.success && res.data) {
-      onSaved(res.data);
+      const res = await saveQRCode(record);
+      if (res.success && res.data) {
+        onSaved(res.data);
+      } else {
+        setSaveError(res.error || 'Failed to publish QR code.');
+      }
+    } catch (err: any) {
+      console.error('Publish error:', err);
+      setSaveError(err?.message || 'Unexpected error while publishing QR code.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -391,6 +452,7 @@ export const QREditor: React.FC<QREditorProps> = ({
                     <button
                       onClick={() => {
                         if (!isAdmin) {
+                          setPendingDynamicMode(true);
                           onOpenLogin();
                         } else {
                           setQrType('dynamic_url');
@@ -414,6 +476,40 @@ export const QREditor: React.FC<QREditorProps> = ({
                       </p>
                     </button>
                   </div>
+
+                  {/* Active Dynamic Short URL Preview & Slug Customizer */}
+                  {qrType === 'dynamic_url' && isAdmin && (
+                    <div className="mt-3 p-3.5 rounded-xl bg-gold-500/10 border border-gold-metallic/30 space-y-2">
+                      <div className="flex items-center justify-between text-[11px] font-mono">
+                        <span className="text-gold-300 font-semibold flex items-center gap-1.5">
+                          <Zap className="w-3 h-3 text-gold-metallic" />
+                          Active Tracking Slug
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setSlug(Math.random().toString(36).substring(2, 8))}
+                          className="text-gold-300 hover:text-gold-200 flex items-center gap-1 cursor-pointer"
+                          title="Generate new random slug"
+                        >
+                          <RefreshCw className="w-3 h-3" />
+                          <span>Regenerate</span>
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-mono text-zinc-400 shrink-0">/r/</span>
+                        <input
+                          type="text"
+                          value={slug}
+                          onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''))}
+                          placeholder="custom-slug"
+                          className="w-full px-3 py-1.5 rounded-lg glass-input text-gold-200 text-xs outline-none font-mono"
+                        />
+                      </div>
+                      <p className="text-[10px] text-zinc-400 font-mono truncate">
+                        Encodes: <span className="text-gold-200">{encodedPayload}</span>
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -984,6 +1080,13 @@ export const QREditor: React.FC<QREditorProps> = ({
                   {isSaving ? 'Saving...' : 'Publish'}
                 </button>
               </div>
+
+              {saveError && (
+                <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-800/80 text-rose-300 text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{saveError}</span>
+                </div>
+              )}
             </div>
           </div>
         </div>

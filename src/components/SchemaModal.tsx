@@ -25,6 +25,9 @@ create table if not exists public.qr_codes (
   target_url text not null,
   type text not null default 'dynamic_url',
   design_config jsonb not null default '{}'::jsonb,
+  qr_type text default 'dynamic_url',
+  qr_config_json jsonb default '{}'::jsonb,
+  image_preview text,
   is_active boolean not null default true,
   created_at timestamp with time zone not null default now(),
   updated_at timestamp with time zone not null default now()
@@ -57,12 +60,18 @@ alter table public.qr_codes enable row level security;
 alter table public.scan_logs enable row level security;
 
 -- Policies: Allow public anonymous reads & writes
+drop policy if exists "Allow public read qr_codes" on public.qr_codes;
 create policy "Allow public read qr_codes" on public.qr_codes for select using (true);
+drop policy if exists "Allow public insert qr_codes" on public.qr_codes;
 create policy "Allow public insert qr_codes" on public.qr_codes for insert with check (true);
+drop policy if exists "Allow public update qr_codes" on public.qr_codes;
 create policy "Allow public update qr_codes" on public.qr_codes for update using (true);
+drop policy if exists "Allow public delete qr_codes" on public.qr_codes;
 create policy "Allow public delete qr_codes" on public.qr_codes for delete using (true);
 
+drop policy if exists "Allow public read scan_logs" on public.scan_logs;
 create policy "Allow public read scan_logs" on public.scan_logs for select using (true);
+drop policy if exists "Allow public insert scan_logs" on public.scan_logs;
 create policy "Allow public insert scan_logs" on public.scan_logs for insert with check (true);`;
 
   const handleCopy = () => {

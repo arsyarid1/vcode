@@ -103,11 +103,18 @@ export const App: React.FC = () => {
     setActiveTab('analytics');
   };
 
-  const handleSavedQR = (savedRecord: QRCodeRecord) => {
+  const handleSavedQR = async (savedRecord: QRCodeRecord) => {
     setEditingQR(null);
     setAnalyticsQR(savedRecord);
-    loadQRs();
+    setQrList((prev) => {
+      const exists = prev.some((q) => q.id === savedRecord.id);
+      if (exists) {
+        return prev.map((q) => (q.id === savedRecord.id ? savedRecord : q));
+      }
+      return [savedRecord, ...prev];
+    });
     setActiveTab('dashboard');
+    await loadQRs();
   };
 
   const handleLogout = () => {
@@ -156,6 +163,7 @@ export const App: React.FC = () => {
       <main className="flex-1 relative z-10">
         {activeTab === 'editor' && (
           <QREditor
+            key={editingQR?.id || 'new-qr'}
             initialQR={editingQR}
             onSaved={handleSavedQR}
             onNavigateToDashboard={() => setActiveTab('dashboard')}

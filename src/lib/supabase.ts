@@ -1,6 +1,14 @@
 import { createClient } from '@supabase/supabase-js';
 import { QRCodeRecord, ScanLog, AnalyticsSummary, StudioDesignConfig } from '../types';
 import { detectClient } from '../utils/userAgent';
+import {
+  idbGetAllQRCodes,
+  idbPutQRCode,
+  idbDeleteQRCode,
+  idbGetAllLogs,
+  idbGetLogsByQR,
+  idbPutLog
+} from './idb';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
@@ -15,29 +23,29 @@ export const supabase = isSupabaseConfigured
   ? createClient(supabaseUrl, supabaseAnonKey)
   : null;
 
-// Local storage keys for fallback
+// Local storage keys for fast fallback
 const LOCAL_STORAGE_QR_KEY = 'vcode_qr_codes';
 const LOCAL_STORAGE_LOGS_KEY = 'vcode_scan_logs';
 
 const DEFAULT_STUDIO_CONFIG: StudioDesignConfig = {
   dotScale: 0.34,
-  dotShape: 'circle',
+  dotShape: 'square',
   dotDarkColor: '#000000',
   dotLightColor: '#ffffff',
-  finderStyle: 'rounded',
+  finderStyle: 'square',
   finderColor: '#000000',
   bgColor: '#ffffff',
   margin: 3,
-  frameStyle: 'none',
+  frameStyle: 'stamp',
   frameText: 'SCAN ME',
-  backgroundImage: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=600&auto=format&fit=crop',
+  backgroundImage: null,
   imageColorMode: 'original',
   imageContrast: 15,
   imageBrightness: 5,
   imageSharpness: 25,
   duotoneDark: '#0f172a',
   duotoneLight: '#e5b858',
-  imageZoom: 1.05,
+  imageZoom: 1.0,
   imagePanX: 0,
   imagePanY: 0,
   subject: {
@@ -61,13 +69,23 @@ export function purgeDummyData(): void {
     const rawQRs = localStorage.getItem(LOCAL_STORAGE_QR_KEY);
     if (rawQRs) {
       const qrs: QRCodeRecord[] = JSON.parse(rawQRs);
-      const cleaned = qrs.filter(q => q.id !== 'demo-sample-1' && q.id !== 'demo-sample-2' && !q.title?.includes('Cyberpunk Neon'));
+      const cleaned = qrs.filter(
+        (q) =>
+          q.id !== 'demo-sample-1' &&
+          q.id !== 'demo-sample-2' &&
+          !q.title?.includes('Cyberpunk Neon')
+      );
       localStorage.setItem(LOCAL_STORAGE_QR_KEY, JSON.stringify(cleaned));
     }
     const rawLogs = localStorage.getItem(LOCAL_STORAGE_LOGS_KEY);
     if (rawLogs) {
       const logs: ScanLog[] = JSON.parse(rawLogs);
-      const cleanedLogs = logs.filter(l => !String(l.id).startsWith('seed-') && l.qr_id !== 'demo-sample-1' && l.qr_id !== 'demo-sample-2');
+      const cleanedLogs = logs.filter(
+        (l) =>
+          !String(l.id).startsWith('seed-') &&
+          l.qr_id !== 'demo-sample-1' &&
+          l.qr_id !== 'demo-sample-2'
+      );
       localStorage.setItem(LOCAL_STORAGE_LOGS_KEY, JSON.stringify(cleanedLogs));
     }
   } catch (e) {
@@ -75,15 +93,155 @@ export function purgeDummyData(): void {
   }
 }
 
-// Immediately purge on module load
 if (typeof window !== 'undefined') {
   purgeDummyData();
+}
+
+function normalizeRecord(item: any): QRCodeRecord {
+  const resolvedType = item.type || item.qr_type || 'dynamic_url';
+  const resolvedConfig: StudioDesignConfig = {
+    ...DEFAULT_STUDIO_CONFIG,
+    ...(item.design_config || item.qr_config_json || {})
+  };
+  return {
+    ...item,
+    type: resolvedType,
+    qr_type: resolvedType,
+    design_config: resolvedConfig,
+    // Keep qr_config_json referencing the same object in memory, never serializing duplicates
+    qr_config_json: resolvedConfig
+  };
+}
+
+/**
+ * Strip duplicate qr_config_json & heavy base64 images when saving to tight localStorage quota
+ */
+function stripForLocalStorage(qr: QRCodeRecord, stripBackgroundImage: boolean, stripPreview: boolean): any {
+  const { qr_config_json: _ignored, ...rest } = qr;
+  const designCopy: StudioDesignConfig = {
+    ...(qr.design_config || DEFAULT_STUDIO_CONFIG)
+  };
+  if (stripBackgroundImage && designCopy.backgroundImage && designCopy.backgroundImage.length > 32000) {
+    designCopy.backgroundImage = null;
+  }
+  return {
+    ...rest,
+    design_config: designCopy,
+    image_preview: stripPreview ? null : qr.image_preview || null
+  };
+}
+
+function getLocalQRCodesSync(): QRCodeRecord[] {
+  try {
+    const item = localStorage.getItem(LOCAL_STORAGE_QR_KEY);
+    if (!item) return [];
+    const parsed: any[] = JSON.parse(item);
+    return parsed
+      .filter((q) => q.id !== 'demo-sample-1' && q.id !== 'demo-sample-2')
+      .map(normalizeRecord);
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalQRCodesSync(qrs: QRCodeRecord[]): void {
+  // Tier 1: strip duplicate qr_config_json
+  try {
+    const deduped = qrs.map((q) => stripForLocalStorage(q, false, false));
+    localStorage.setItem(LOCAL_STORAGE_QR_KEY, JSON.stringify(deduped));
+    return;
+  } catch {
+    // Tier 2: strip heavy backgroundImage (already stored safely in IndexedDB!) while keeping image_preview thumbnail
+    try {
+      const compact = qrs.map((q) => stripForLocalStorage(q, true, false));
+      localStorage.setItem(LOCAL_STORAGE_QR_KEY, JSON.stringify(compact));
+      return;
+    } catch {
+      // Tier 3: strip both backgroundImage and image_preview so metadata + slug + target_url NEVER fail to save
+      try {
+        const minimal = qrs.map((q) => stripForLocalStorage(q, true, true));
+        localStorage.setItem(LOCAL_STORAGE_QR_KEY, JSON.stringify(minimal));
+      } catch (err3) {
+        console.error('LocalStorage critical save error:', err3);
+      }
+    }
+  }
+}
+
+function getLocalLogsSync(): ScanLog[] {
+  try {
+    const item = localStorage.getItem(LOCAL_STORAGE_LOGS_KEY);
+    if (!item) return [];
+    const parsed: ScanLog[] = JSON.parse(item);
+    return parsed.filter(
+      (l) =>
+        !String(l.id).startsWith('seed-') &&
+        l.qr_id !== 'demo-sample-1' &&
+        l.qr_id !== 'demo-sample-2'
+    );
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalLogsSync(logs: ScanLog[]): void {
+  try {
+    localStorage.setItem(LOCAL_STORAGE_LOGS_KEY, JSON.stringify(logs));
+  } catch (e) {
+    console.warn('LocalStorage save logs failed:', e);
+  }
+}
+
+async function getAllLocalQRCodes(): Promise<QRCodeRecord[]> {
+  const [idbList, lsList] = await Promise.all([
+    idbGetAllQRCodes(),
+    Promise.resolve(getLocalQRCodesSync())
+  ]);
+
+  const map = new Map<string, QRCodeRecord>();
+  // Put localStorage records first
+  for (const item of lsList) {
+    map.set(item.id, normalizeRecord(item));
+  }
+  // Prefer IndexedDB records because they preserve full backgroundImage + image_preview
+  for (const item of idbList) {
+    if (item.id !== 'demo-sample-1' && item.id !== 'demo-sample-2') {
+      map.set(item.id, normalizeRecord(item));
+    }
+  }
+
+  return Array.from(map.values()).sort(
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  );
+}
+
+async function getAllLocalLogs(): Promise<ScanLog[]> {
+  const [idbLogs, lsLogs] = await Promise.all([
+    idbGetAllLogs(),
+    Promise.resolve(getLocalLogsSync())
+  ]);
+
+  const map = new Map<string, ScanLog>();
+  for (const log of lsLogs) {
+    map.set(String(log.id), log);
+  }
+  for (const log of idbLogs) {
+    map.set(String(log.id), log);
+  }
+
+  return Array.from(map.values()).sort(
+    (a, b) => new Date(b.scanned_at).getTime() - new Date(a.scanned_at).getTime()
+  );
 }
 
 /**
  * Live Supabase Database Health Check
  */
-export async function checkSupabaseStatus(): Promise<{ connected: boolean; tablesReady: boolean; message: string }> {
+export async function checkSupabaseStatus(): Promise<{
+  connected: boolean;
+  tablesReady: boolean;
+  message: string;
+}> {
   if (!isSupabaseConfigured || !supabase) {
     return {
       connected: false,
@@ -99,7 +257,8 @@ export async function checkSupabaseStatus(): Promise<{ connected: boolean; table
         return {
           connected: true,
           tablesReady: false,
-          message: 'Supabase connected, but tables (qr_codes) are not created yet. Please execute supabase_schema.sql.'
+          message:
+            'Supabase connected, but tables (qr_codes) are not created yet. Please execute supabase_schema.sql.'
         };
       }
       return {
@@ -122,58 +281,6 @@ export async function checkSupabaseStatus(): Promise<{ connected: boolean; table
   }
 }
 
-function getLocalQRCodes(): QRCodeRecord[] {
-  try {
-    const item = localStorage.getItem(LOCAL_STORAGE_QR_KEY);
-    if (!item) return [];
-    const parsed: QRCodeRecord[] = JSON.parse(item);
-    return parsed
-      .filter((q) => q.id !== 'demo-sample-1' && q.id !== 'demo-sample-2')
-      .map((q) => ({
-        ...q,
-        type: q.type || q.qr_type || 'dynamic_url',
-        design_config: q.design_config || q.qr_config_json || DEFAULT_STUDIO_CONFIG,
-        qr_type: q.type || q.qr_type || 'dynamic_url',
-        qr_config_json: q.design_config || q.qr_config_json || DEFAULT_STUDIO_CONFIG
-      }));
-  } catch {
-    return [];
-  }
-}
-
-function saveLocalQRCodes(qrs: QRCodeRecord[]): void {
-  try {
-    localStorage.setItem(LOCAL_STORAGE_QR_KEY, JSON.stringify(qrs));
-  } catch (e) {
-    console.warn('LocalStorage save failed, stripping image_preview to ensure persistence:', e);
-    try {
-      const lightweight = qrs.map((q) => ({ ...q, image_preview: null }));
-      localStorage.setItem(LOCAL_STORAGE_QR_KEY, JSON.stringify(lightweight));
-    } catch (err2) {
-      console.error('LocalStorage critical save error:', err2);
-    }
-  }
-}
-
-function getLocalLogs(): ScanLog[] {
-  try {
-    const item = localStorage.getItem(LOCAL_STORAGE_LOGS_KEY);
-    if (!item) return [];
-    const parsed: ScanLog[] = JSON.parse(item);
-    return parsed.filter((l) => !String(l.id).startsWith('seed-') && l.qr_id !== 'demo-sample-1' && l.qr_id !== 'demo-sample-2');
-  } catch {
-    return [];
-  }
-}
-
-function saveLocalLogs(logs: ScanLog[]): void {
-  try {
-    localStorage.setItem(LOCAL_STORAGE_LOGS_KEY, JSON.stringify(logs));
-  } catch (e) {
-    console.warn('LocalStorage save logs failed:', e);
-  }
-}
-
 function isValidUUID(id: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
 }
@@ -184,17 +291,27 @@ export function ensureValidUUID(id?: string): string {
     return crypto.randomUUID();
   }
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = Math.random() * 16 | 0;
-    const v = c === 'x' ? r : (r & 0x3 | 0x8);
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
     return v.toString(16);
   });
 }
 
 // -------------------------------------------------------------
-// Core CRUD APIs (with Supabase + LocalStorage Fallback)
+// Core CRUD APIs (Supabase + IndexedDB + LocalStorage Fallback)
 // -------------------------------------------------------------
 
 export async function fetchQRCodes(): Promise<QRCodeRecord[]> {
+  const [localQrs, localLogs] = await Promise.all([
+    getAllLocalQRCodes(),
+    getAllLocalLogs()
+  ]);
+
+  const localCountMap: Record<string, number> = {};
+  localLogs.forEach((l) => {
+    localCountMap[l.qr_id] = (localCountMap[l.qr_id] || 0) + 1;
+  });
+
   if (isSupabaseConfigured && supabase) {
     try {
       const { data, error } = await supabase
@@ -203,72 +320,81 @@ export async function fetchQRCodes(): Promise<QRCodeRecord[]> {
         .order('created_at', { ascending: false });
 
       if (!error && Array.isArray(data)) {
-        // Fetch scan counts from Supabase
         const { data: logsData } = await supabase.from('scan_logs').select('qr_id');
-        const countMap: Record<string, number> = {};
+        const cloudCountMap: Record<string, number> = {};
         if (logsData) {
           logsData.forEach((l) => {
-            countMap[l.qr_id] = (countMap[l.qr_id] || 0) + 1;
+            cloudCountMap[l.qr_id] = (cloudCountMap[l.qr_id] || 0) + 1;
           });
         }
 
-        const formatted: QRCodeRecord[] = data.map((item) => ({
-          ...item,
-          type: item.type || item.qr_type || 'dynamic_url',
-          qr_type: item.type || item.qr_type || 'dynamic_url',
-          design_config: item.design_config || item.qr_config_json || DEFAULT_STUDIO_CONFIG,
-          qr_config_json: item.design_config || item.qr_config_json || DEFAULT_STUDIO_CONFIG,
-          total_scans: countMap[item.id] || 0
-        }));
+        const mergedMap = new Map<string, QRCodeRecord>();
 
-        saveLocalQRCodes(formatted);
-        return formatted;
+        // Add cloud records
+        for (const item of data) {
+          const norm = normalizeRecord(item);
+          norm.total_scans = cloudCountMap[item.id] ?? localCountMap[item.id] ?? 0;
+          mergedMap.set(norm.id, norm);
+          // Cache in IndexedDB
+          void idbPutQRCode(norm);
+        }
+
+        // Preserve any local records that haven't been synced to cloud yet
+        for (const localItem of localQrs) {
+          if (!mergedMap.has(localItem.id)) {
+            mergedMap.set(localItem.id, {
+              ...localItem,
+              total_scans: localCountMap[localItem.id] || localItem.total_scans || 0
+            });
+          }
+        }
+
+        const finalMerged = Array.from(mergedMap.values()).sort(
+          (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        );
+        saveLocalQRCodesSync(finalMerged);
+        return finalMerged;
       }
     } catch (err) {
       console.warn('Supabase fetch failed, falling back to local storage:', err);
     }
   }
 
-  // Fallback to local storage
-  const localQrs = getLocalQRCodes();
-  const logs = getLocalLogs();
-  const countMap: Record<string, number> = {};
-  logs.forEach((l) => {
-    countMap[l.qr_id] = (countMap[l.qr_id] || 0) + 1;
-  });
-
   return localQrs.map((item) => ({
     ...item,
-    total_scans: countMap[item.id] || item.total_scans || 0
+    total_scans: localCountMap[item.id] || item.total_scans || 0
   }));
 }
 
-export async function saveQRCode(qr: QRCodeRecord): Promise<{ success: boolean; data?: QRCodeRecord; error?: string }> {
+export async function saveQRCode(
+  qr: QRCodeRecord
+): Promise<{ success: boolean; data?: QRCodeRecord; savedToCloud?: boolean; error?: string }> {
   const cleanId = ensureValidUUID(qr.id);
-  const normalized: QRCodeRecord = {
+  const normalized = normalizeRecord({
     ...qr,
     id: cleanId,
-    type: qr.type || qr.qr_type || 'dynamic_url',
-    qr_type: qr.type || qr.qr_type || 'dynamic_url',
-    design_config: qr.design_config || qr.qr_config_json || DEFAULT_STUDIO_CONFIG,
-    qr_config_json: qr.design_config || qr.qr_config_json || DEFAULT_STUDIO_CONFIG
-  };
+    updated_at: new Date().toISOString()
+  });
 
-  // Always update local storage first (Optimistic)
-  const current = getLocalQRCodes();
+  // 1. Persist to IndexedDB (handles large images effortlessly)
+  await idbPutQRCode(normalized);
+
+  // 2. Persist to LocalStorage (quota-safe tiered serialization)
+  const current = await getAllLocalQRCodes();
   const existingIdx = current.findIndex((item) => item.id === cleanId);
   let updatedList: QRCodeRecord[];
   if (existingIdx >= 0) {
     updatedList = [...current];
-    updatedList[existingIdx] = { ...normalized, updated_at: new Date().toISOString() };
+    updatedList[existingIdx] = normalized;
   } else {
     updatedList = [normalized, ...current];
   }
-  saveLocalQRCodes(updatedList);
+  saveLocalQRCodesSync(updatedList);
 
+  // 3. Persist to Supabase Cloud
   if (isSupabaseConfigured && supabase) {
     try {
-      const payload = {
+      const fullPayload = {
         id: normalized.id,
         title: normalized.title,
         slug: normalized.slug,
@@ -279,36 +405,64 @@ export async function saveQRCode(qr: QRCodeRecord): Promise<{ success: boolean; 
         qr_config_json: normalized.design_config,
         image_preview: normalized.image_preview || null,
         is_active: normalized.is_active,
-        updated_at: new Date().toISOString()
+        updated_at: normalized.updated_at
       };
 
       const { data, error } = await supabase
         .from('qr_codes')
-        .upsert(payload)
+        .upsert(fullPayload)
         .select()
         .single();
 
-      if (error) {
-        console.warn('Supabase save error:', error.message);
-        return { success: true, data: normalized, error: error.message };
+      if (!error && data) {
+        return { success: true, data: normalizeRecord(data), savedToCloud: true };
       }
-      return { success: true, data: data || normalized };
+
+      // If schema is missing optional columns (e.g. qr_type, qr_config_json, image_preview), retry with core schema
+      if (error && (error.code === 'PGRST204' || error.message.includes('column'))) {
+        const corePayload = {
+          id: normalized.id,
+          title: normalized.title,
+          slug: normalized.slug,
+          target_url: normalized.target_url,
+          type: normalized.type,
+          design_config: normalized.design_config,
+          is_active: normalized.is_active,
+          updated_at: normalized.updated_at
+        };
+
+        const retry = await supabase
+          .from('qr_codes')
+          .upsert(corePayload)
+          .select()
+          .single();
+
+        if (!retry.error && retry.data) {
+          return { success: true, data: normalizeRecord(retry.data), savedToCloud: true };
+        }
+      }
+
+      if (error) {
+        console.warn('Supabase save warning (saved locally):', error.message);
+        return { success: true, data: normalized, savedToCloud: false, error: error.message };
+      }
     } catch (err: any) {
-      console.warn('Supabase save exception:', err);
-      return { success: true, data: normalized, error: err.message };
+      console.warn('Supabase save exception (saved locally):', err);
+      return { success: true, data: normalized, savedToCloud: false, error: err?.message };
     }
   }
 
-  return { success: true, data: normalized };
+  return { success: true, data: normalized, savedToCloud: false };
 }
 
 export async function updateTargetUrl(id: string, newTargetUrl: string): Promise<boolean> {
-  const current = getLocalQRCodes();
+  const current = await getAllLocalQRCodes();
   const target = current.find((q) => q.id === id);
   if (target) {
     target.target_url = newTargetUrl;
     target.updated_at = new Date().toISOString();
-    saveLocalQRCodes(current);
+    await idbPutQRCode(target);
+    saveLocalQRCodesSync(current);
   }
 
   if (isSupabaseConfigured && supabase) {
@@ -325,12 +479,13 @@ export async function updateTargetUrl(id: string, newTargetUrl: string): Promise
 }
 
 export async function toggleQRActive(id: string, isActive: boolean): Promise<boolean> {
-  const current = getLocalQRCodes();
+  const current = await getAllLocalQRCodes();
   const target = current.find((q) => q.id === id);
   if (target) {
     target.is_active = isActive;
     target.updated_at = new Date().toISOString();
-    saveLocalQRCodes(current);
+    await idbPutQRCode(target);
+    saveLocalQRCodesSync(current);
   }
 
   if (isSupabaseConfigured && supabase) {
@@ -347,11 +502,13 @@ export async function toggleQRActive(id: string, isActive: boolean): Promise<boo
 }
 
 export async function deleteQRCode(id: string): Promise<boolean> {
-  const current = getLocalQRCodes().filter((q) => q.id !== id);
-  saveLocalQRCodes(current);
+  await idbDeleteQRCode(id);
 
-  const logs = getLocalLogs().filter((l) => l.qr_id !== id);
-  saveLocalLogs(logs);
+  const current = getLocalQRCodesSync().filter((q) => q.id !== id);
+  saveLocalQRCodesSync(current);
+
+  const logs = getLocalLogsSync().filter((l) => l.qr_id !== id);
+  saveLocalLogsSync(logs);
 
   if (isSupabaseConfigured && supabase) {
     try {
@@ -373,28 +530,21 @@ export async function getQRCodeBySlug(slug: string): Promise<QRCodeRecord | null
         .single();
 
       if (!error && data) {
-        return {
-          ...data,
-          type: data.type || data.qr_type || 'dynamic_url',
-          qr_type: data.type || data.qr_type || 'dynamic_url',
-          design_config: data.design_config || data.qr_config_json || DEFAULT_STUDIO_CONFIG,
-          qr_config_json: data.design_config || data.qr_config_json || DEFAULT_STUDIO_CONFIG
-        };
+        return normalizeRecord(data);
       }
     } catch (err) {
       console.warn('Supabase getQRCodeBySlug error:', err);
     }
   }
 
-  // Fallback to local
-  const localList = getLocalQRCodes();
+  const localList = await getAllLocalQRCodes();
   return localList.find((q) => q.slug === slug) || null;
 }
 
 export async function recordScan(qrId: string): Promise<ScanLog> {
   const detected = detectClient();
   const log: ScanLog = {
-    id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+    id: ensureValidUUID(),
     qr_id: qrId,
     scanned_at: new Date().toISOString(),
     user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
@@ -406,23 +556,25 @@ export async function recordScan(qrId: string): Promise<ScanLog> {
     city: 'Jakarta'
   };
 
-  // Save to local logs
-  const logs = getLocalLogs();
-  saveLocalLogs([log, ...logs]);
+  await idbPutLog(log);
 
-  // Save to Supabase
+  const logs = getLocalLogsSync();
+  saveLocalLogsSync([log, ...logs]);
+
   if (isSupabaseConfigured && supabase) {
     try {
-      await supabase.from('scan_logs').insert([{
-        qr_id: qrId,
-        user_agent: log.user_agent,
-        device_type: log.device_type,
-        os: log.os,
-        browser: log.browser,
-        referrer: log.referrer,
-        country: log.country,
-        city: log.city
-      }]);
+      await supabase.from('scan_logs').insert([
+        {
+          qr_id: qrId,
+          user_agent: log.user_agent,
+          device_type: log.device_type,
+          os: log.os,
+          browser: log.browser,
+          referrer: log.referrer,
+          country: log.country,
+          city: log.city
+        }
+      ]);
     } catch (err) {
       console.warn('Supabase recordScan error:', err);
     }
@@ -442,7 +594,7 @@ export async function fetchAnalytics(qrId: string): Promise<AnalyticsSummary> {
         .eq('qr_id', qrId)
         .order('scanned_at', { ascending: false });
 
-      if (!error && data) {
+      if (!error && data && data.length > 0) {
         logs = data;
       }
     } catch (err) {
@@ -451,14 +603,19 @@ export async function fetchAnalytics(qrId: string): Promise<AnalyticsSummary> {
   }
 
   if (logs.length === 0) {
-    logs = getLocalLogs().filter((l) => l.qr_id === qrId);
+    const idbLogs = await idbGetLogsByQR(qrId);
+    if (idbLogs.length > 0) {
+      logs = idbLogs;
+    } else {
+      logs = getLocalLogsSync().filter((l) => l.qr_id === qrId);
+    }
   }
 
   const totalScans = logs.length;
   const uniqueVisitorSet = new Set(logs.map((l) => `${l.os}-${l.browser}-${l.device_type}`));
-  const uniqueVisitors = totalScans > 0 ? Math.max(1, Math.min(totalScans, Math.round(uniqueVisitorSet.size * 1.5))) : 0;
+  const uniqueVisitors =
+    totalScans > 0 ? Math.max(1, Math.min(totalScans, Math.round(uniqueVisitorSet.size * 1.5))) : 0;
 
-  // Device counts
   const deviceCounts: Record<string, number> = {};
   const osCounts: Record<string, number> = {};
   const browserCounts: Record<string, number> = {};
@@ -472,7 +629,6 @@ export async function fetchAnalytics(qrId: string): Promise<AnalyticsSummary> {
   const mobileCount = (deviceCounts['mobile'] || 0) + (deviceCounts['tablet'] || 0);
   const mobilePercentage = totalScans > 0 ? Math.round((mobileCount / totalScans) * 100) : 0;
 
-  // Chart Data: Last 14 days
   const dateMap: Record<string, number> = {};
   for (let i = 13; i >= 0; i--) {
     const d = new Date(Date.now() - i * 86400000);

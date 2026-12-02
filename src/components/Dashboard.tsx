@@ -3,7 +3,7 @@ import { QRCodeRecord } from '../types';
 import { updateTargetUrl, toggleQRActive, deleteQRCode, checkSupabaseStatus } from '../lib/supabase';
 import { 
   Search, Link2, ExternalLink, BarChart3, Edit3, Trash2, 
-  Power, Check, Copy, Plus, CheckCircle2, QrCode, Sparkles, Database
+  Power, Check, Copy, Plus, CheckCircle2, QrCode, Sparkles, Database, Zap
 } from 'lucide-react';
 
 interface DashboardProps {
@@ -40,10 +40,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
     qr.target_url.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const handleCopyLink = (slug: string) => {
+  const handleCopyLink = (qr: QRCodeRecord) => {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://vcode.dev';
-    navigator.clipboard?.writeText(`${origin}/r/${slug}`);
-    setCopiedSlug(slug);
+    const urlToCopy = qr.type === 'dynamic_url' ? `${origin}/r/${qr.slug}` : qr.target_url;
+    navigator.clipboard?.writeText(urlToCopy);
+    setCopiedSlug(qr.id);
     setTimeout(() => setCopiedSlug(null), 2000);
   };
 
@@ -177,10 +178,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <h3 className="text-base font-bold text-white truncate group-hover:text-brand-300 transition-colors">
                       {qr.title}
                     </h3>
-                    <div className="flex items-center gap-2 text-[11px] font-mono">
-                      <span className="text-brand-300 bg-brand-400/10 border border-brand-400/30 px-2 py-0.5 rounded-full font-semibold">
-                        /r/{qr.slug}
-                      </span>
+                    <div className="flex items-center gap-2 text-[11px] font-mono flex-wrap">
+                      {qr.type === 'dynamic_url' ? (
+                        <span className="text-gold-300 bg-gold-500/15 border border-gold-metallic/40 px-2 py-0.5 rounded-full font-semibold flex items-center gap-1">
+                          <Zap className="w-3 h-3 text-gold-metallic" />
+                          /r/{qr.slug}
+                        </span>
+                      ) : (
+                        <span className="text-zinc-300 bg-white/[0.06] border border-white/10 px-2 py-0.5 rounded-full font-semibold">
+                          Static QR
+                        </span>
+                      )}
                       <span className="text-zinc-500">•</span>
                       <span className="text-zinc-400">
                         {new Date(qr.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
@@ -286,12 +294,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
               {/* Action Buttons Footer */}
               <div className="grid grid-cols-4 gap-2 pt-3 border-t border-white/[0.06] relative z-10">
                 <button
-                  onClick={() => handleCopyLink(qr.slug)}
-                  title="Copy Short Link"
+                  onClick={() => handleCopyLink(qr)}
+                  title={qr.type === 'dynamic_url' ? 'Copy Tracking Short Link' : 'Copy Target URL'}
                   className="py-2 rounded-xl glass-button-secondary text-xs font-mono flex items-center justify-center gap-1 transition-all"
                 >
-                  {copiedSlug === qr.slug ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span className="hidden sm:inline">{copiedSlug === qr.slug ? 'Copied' : 'Link'}</span>
+                  {copiedSlug === qr.id ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span className="hidden sm:inline">{copiedSlug === qr.id ? 'Copied' : 'Link'}</span>
                 </button>
 
                 <button
